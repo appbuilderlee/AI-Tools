@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Web Container">
+    
+    <title>Web Container PWA</title>
+    
+    <!-- Initial Placeholder Icon (Transparent 1x1) -->
+    <link rel="apple-touch-icon" id="apple-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
+    <link rel="manifest" id="manifest-link">
+
+    <style>
+        :root {
+            /* iOS 26 Transparent Glass Palette */
+            --bg-color: #000000;
+            
+            /* Glass layers */
+            --glass-base: rgba(30, 30, 30, 0.4);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --glass-shine: rgba(255, 255, 255, 0.08);
+            
+            /* Typography */
+            --text-primary: #ffffff;
+            --text-secondary: rgba(235, 235, 245, 0.6);
+            --text-tertiary: rgba(235, 235, 245, 0.3);
+            
+            /* Accents */
+            --accent-blue: #0A84FF;
+            --accent-green: #30D158;
+            --accent-purple: #BF5AF2;
+            --accent-red: #FF453A;
+            
+            /* Dimensions */
+            --radius-l: 28px;
+            --radius-m: 18px;
+            --radius-s: 12px;
+            
+            --blur-level: 50px;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body, html { 
+            width: 100%; height: 100%; margin: 0; padding: 0; 
+            overflow: hidden;
+            background: var(--bg-color);
+            color: var(--text-primary); 
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        /* Ambient Mesh Gradient Background */
+        .mesh-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: 
+                radial-gradient(at 0% 0%, rgba(50, 20, 120, 0.5) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(20, 80, 150, 0.4) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(80, 20, 60, 0.4) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(20, 20, 20, 0.8) 0px, transparent 50%);
+            z-index: -1;
+            filter: blur(60px);
+            opacity: 0.8;
+            animation: breathe 15s ease-in-out infinite alternate;
+        }
+        @keyframes breathe {
+            0% { transform: scale(1); opacity: 0.8; }
+            100% { transform: scale(1.1); opacity: 0.6; }
+        }
+
+        /* Container */
+        #setup-container {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 20;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: max(60px, env(safe-area-inset-top)) 20px max(40px, env(safe-area-inset-bottom)) 20px;
+        }
+
+        .content-wrapper {
+            max-width: 440px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            padding-bottom: 60px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 0 4px;
+        }
+
+        h1 {
+            font-size: 34px;
+            font-weight: 700;
+            margin: 0;
+            letter-spacing: 0.3px;
+            text-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        /* Language Toggle */
+        .lang-toggle {
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            color: var(--text-primary);
+            background: rgba(255,255,255,0.15);
+            padding: 8px 16px;
+            border-radius: 20px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .lang-toggle:active { background: rgba(255,255,255,0.3); }
+
+        /* Glass Cards */
+        .glass-card {
+            position: relative;
+            background: var(--glass-base);
+            border-radius: var(--radius-l);
+            padding: 24px;
+            border: 1px solid var(--glass-border);
+            box-shadow: 
+                0 20px 40px rgba(0,0,0,0.2),
+                inset 0 1px 0 rgba(255,255,255,0.15);
+            backdrop-filter: blur(var(--blur-level));
+            -webkit-backdrop-filter: blur(var(--blur-level));
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+        
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 100%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, transparent 100%);
+            pointer-events: none;
+        }
+
+        /* Step Header */
+        .step-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .step-num {
+            font-size: 11px;
+            font-weight: 800;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            margin-right: 10px;
+            color: #000;
+            background: #fff;
+            box-shadow: 0 2px 8px rgba(255,255,255,0.2);
+        }
+
+        .step-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--text-primary);
+            letter-spacing: -0.4px;
+        }
+
+        .desc {
+            color: var(--text-secondary);
+            font-size: 15px;
+            line-height: 1.4;
+            margin-bottom: 20px;
+            font-weight: 400;
+        }
+
+        /* UI Controls */
+        .upload-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .icon-preview-box {
+            width: 64px;
+            height: 64px;
+            border-radius: 16px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--glass-border);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .icon-preview-box img { width: 100%; height: 100%; object-fit: cover; }
+        .icon-preview-box svg { opacity: 0.5; }
+
+        .btn-glass {
+            position: relative;
+            flex-grow: 1;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            padding: 14px;
+            border-radius: var(--radius-m);
+            font-size: 15px;
+            font-weight: 600;
+            border: 1px solid var(--glass-border);
+            text-align: center;
+            cursor: pointer;
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+        .btn-glass:active { background: rgba(255,255,255,0.2); transform: scale(0.98); }
+        .btn-glass input {
+            position: absolute; top:0; left:0; width:100%; height:100%; opacity:0; cursor:pointer;
+        }
+
+        /* Lists */
+        .instruction-list { margin: 0; padding: 0; list-style: none; }
+        .instruction-list li {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+        .instruction-list li:last-child { margin-bottom: 0; }
+        .instruction-list svg {
+            flex-shrink: 0;
+            filter: drop-shadow(0 0 8px currentColor);
+        }
+
+        /* Inputs */
+        .input-glass {
+            width: 100%;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-m);
+            padding: 16px;
+            color: #fff;
+            font-family: "SF Mono", "Menlo", monospace;
+            font-size: 13px;
+            line-height: 1.4;
+            min-height: 120px;
+            outline: none;
+            resize: vertical;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .input-glass:focus {
+            border-color: var(--accent-blue);
+            background: rgba(0,0,0,0.4);
+        }
+        .input-glass::placeholder { color: var(--text-tertiary); }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            color: var(--text-tertiary);
+            font-size: 12px;
+            font-weight: 600;
+            margin: 16px 0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .divider::before, .divider::after {
+            content: ''; flex: 1; height: 1px; background: var(--glass-border);
+        }
+        .divider::before { margin-right: 12px; }
+        .divider::after { margin-left: 12px; }
+
+        /* Primary Action Button */
+        .btn-primary {
+            width: 100%;
+            background: var(--accent-blue);
+            color: #fff;
+            font-size: 17px;
+            font-weight: 600;
+            padding: 18px;
+            border-radius: var(--radius-l);
+            border: none;
+            margin-top: 8px;
+            cursor: pointer;
+            box-shadow: 0 8px 24px rgba(10, 132, 255, 0.3);
+            transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+        }
+        .btn-primary:active { transform: scale(0.96); }
+        .btn-primary:disabled {
+            background: rgba(255,255,255,0.05);
+            color: rgba(255,255,255,0.2);
+            box-shadow: none;
+            pointer-events: none;
+        }
+
+        .warning-text {
+            color: var(--accent-red);
+            font-size: 13px;
+            text-align: center;
+            margin-top: 16px;
+            font-weight: 500;
+            opacity: 0.8;
+        }
+
+        /* Iframe App Mode */
+        #app-frame {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            border: none;
+            background: #fff;
+            z-index: 100;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="mesh-bg"></div>
+
+    <div id="setup-container">
+        <div class="content-wrapper">
+            <div class="header">
+                <h1 data-i18n="title">Web Container</h1>
+                <div class="lang-toggle" id="lang-btn">EN / 繁中</div>
+            </div>
+
+            <!-- Step 1: Icon -->
+            <div id="step-icon" class="glass-card">
+                <div class="step-header">
+                    <div class="step-num" style="color: var(--accent-blue)">1</div>
+                    <div class="step-title" data-i18n="step1_title">App Icon</div>
+                </div>
+                <p class="desc" data-i18n="step1_desc">Choose an image for your Home Screen icon.</p>
+                
+                <div class="upload-row">
+                    <div class="icon-preview-box" id="icon-preview">
+                        <!-- Default SVG Icon -->
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.5">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                    </div>
+                    <label class="btn-glass">
+                        <span data-i18n="upload_btn">Choose Image</span>
+                        <input type="file" id="icon-upload" accept="image/*">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Step 2: Install -->
+            <div id="step-install" class="glass-card">
+                <div class="step-header">
+                    <div class="step-num" style="color: var(--accent-green)">2</div>
+                    <div class="step-title" data-i18n="step2_title">Install App</div>
+                </div>
+                <p class="desc" data-i18n="step2_desc">Required to unlock fullscreen capabilities.</p>
+                
+                <ul class="instruction-list">
+                    <li>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-blue)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+                        <span data-i18n="ios_instr">iOS (Safari): Tap Share → Add to Home Screen.</span>
+                    </li>
+                    <li>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-green)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                        <span data-i18n="android_instr">Android: Tap Menu → Install App.</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Step 3: Content -->
+            <div id="step-content" class="glass-card">
+                <div class="step-header">
+                    <div class="step-num" style="color: var(--accent-purple)">3</div>
+                    <div class="step-title" data-i18n="step3_title">Load Code</div>
+                </div>
+                <p class="desc" data-i18n="step3_desc">Inject your HTML source code.</p>
+
+                <label class="btn-glass" style="width:100%; display:block;">
+                    <span data-i18n="upload_html">Import .html File</span>
+                    <input type="file" id="html-upload" accept=".html,.htm,.txt">
+                </label>
+
+                <div class="divider" data-i18n="or">OR</div>
+
+                <textarea id="html-paste" class="input-glass" placeholder="<!DOCTYPE html><html>..."></textarea>
+
+                <button id="save-btn" class="btn-primary" data-i18n="btn_save">Save & Launch</button>
+                <div id="warning-msg" class="warning-text" style="display:none;" data-i18n="warning">Open from Home Screen to run.</div>
+            </div>
+        </div>
+    </div>
+
+    <iframe id="app-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"></iframe>
+
+    <!-- PWA MANIFEST (Template) -->
+    <script type="text/file" data-filename="manifest.json">
+{
+  "name": "Web Container",
+  "short_name": "WebContainer",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "portrait",
+  "icons": []
+}
+    </script>
+
+    <!-- SERVICE WORKER -->
+    <script type="text/file" data-filename="sw.js">
+const CACHE_NAME = 'web-container-v3';
+self.addEventListener('install', e => {
+    self.skipWaiting();
+    e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./index.html'])));
+});
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+    e.respondWith(
+        caches.match(e.request).then(res => res || fetch(e.request))
+    );
+});
+    </script>
+
+    <script>
+        // --- Single File PWA Logic ---
+        
+        const I18N = {
+            en: {
+                title: "Web Container",
+                step1_title: "App Icon",
+                step1_desc: "Choose an image for your Home Screen icon.",
+                upload_btn: "Choose Image",
+                step2_title: "Install App",
+                step2_desc: "Required to unlock fullscreen capabilities.",
+                ios_instr: "iOS (Safari): Tap Share → Add to Home Screen.",
+                android_instr: "Android: Tap Menu → Install App.",
+                step3_title: "Load Code",
+                step3_desc: "Inject your HTML source code.",
+                upload_html: "Import .html File",
+                or: "OR",
+                btn_save: "Save & Launch",
+                btn_browser: "Please use App Mode",
+                warning: "Open from Home Screen to run."
+            },
+            zh: {
+                title: "網頁轉 App",
+                step1_title: "設定圖示",
+                step1_desc: "選擇一張圖片作為主畫面圖示。",
+                upload_btn: "選擇圖片",
+                step2_title: "安裝 App",
+                step2_desc: "加入主畫面以解鎖完整全螢幕體驗。",
+                ios_instr: "iOS (Safari): 點擊分享 → 加入主畫面。",
+                android_instr: "Android: 點擊選單 → 安裝應用程式。",
+                step3_title: "載入程式碼",
+                step3_desc: "匯入或貼上 HTML 原始碼。",
+                upload_html: "匯入 .html 檔案",
+                or: "或",
+                btn_save: "儲存並啟動",
+                btn_browser: "請在 App 模式下操作",
+                warning: "請從主畫面開啟以執行 App。"
+            }
+        };
+
+        // Default Icon (White Square SVG) - Base64 encoded for stability
+        const DEFAULT_ICON_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='100' fill='%23111'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='200' fill='%23fff'%3EApp%3C/text%3E%3C/svg%3E";
+
+        let currentLang = localStorage.getItem('pwa_lang') || 'zh';
+        const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+
+        // Elements
+        const els = {
+            langBtn: document.getElementById('lang-btn'),
+            iconUpload: document.getElementById('icon-upload'),
+            iconPreview: document.getElementById('icon-preview'),
+            htmlUpload: document.getElementById('html-upload'),
+            htmlPaste: document.getElementById('html-paste'),
+            saveBtn: document.getElementById('save-btn'),
+            warningMsg: document.getElementById('warning-msg'),
+            setup: document.getElementById('setup-container'),
+            appFrame: document.getElementById('app-frame'),
+            appleIcon: document.getElementById('apple-icon'),
+            manifestLink: document.getElementById('manifest-link'),
+            stepInstall: document.getElementById('step-install'),
+            stepContent: document.getElementById('step-content'),
+            stepIcon: document.getElementById('step-icon')
+        };
+
+        function init() {
+            // Restore saved icon if exists to prevent "dead image" on refresh
+            const savedIcon = localStorage.getItem('my_pwa_icon');
+            if(savedIcon) updateIcon(savedIcon, false);
+            else updateIcon(DEFAULT_ICON_SVG, false);
+
+            setupPWA(savedIcon || DEFAULT_ICON_SVG);
+
+            const savedHTML = localStorage.getItem('my_pwa_html');
+            if(savedHTML) els.htmlPaste.value = savedHTML;
+
+            // Route View
+            if (isStandalone && savedHTML) {
+                runApp(savedHTML);
+            } else if (isStandalone) {
+                applyMode('setup_standalone');
+            } else {
+                applyMode('browser');
+            }
+
+            // Events
+            els.langBtn.onclick = toggleLang;
+            els.iconUpload.onchange = handleIconUpload;
+            els.htmlUpload.onchange = handleHtmlUpload;
+            els.saveBtn.onclick = handleSave;
+
+            updateText();
+        }
+
+        function setupPWA(iconUrl) {
+            // 1. Install SW
+            const swScript = document.querySelector('script[data-filename="sw.js"]');
+            if (swScript && 'serviceWorker' in navigator) {
+                const blob = new Blob([swScript.textContent], {type:'text/javascript'});
+                navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+            }
+
+            // 2. Setup Manifest with Dynamic Icon
+            const manifestScript = document.querySelector('script[data-filename="manifest.json"]');
+            if (manifestScript) {
+                try {
+                    const manifest = JSON.parse(manifestScript.textContent);
+                    manifest.icons = [
+                        { src: iconUrl, sizes: "192x192", type: "image/svg+xml" },
+                        { src: iconUrl, sizes: "512x512", type: "image/svg+xml" }
+                    ];
+                    const blob = new Blob([JSON.stringify(manifest)], {type: 'application/manifest+json'});
+                    els.manifestLink.href = URL.createObjectURL(blob);
+                } catch(e) { console.error('Manifest Error', e); }
+            }
+        }
+
+        function toggleLang() {
+            currentLang = currentLang === 'en' ? 'zh' : 'en';
+            localStorage.setItem('pwa_lang', currentLang);
+            updateText();
+        }
+
+        function updateText() {
+            const t = I18N[currentLang];
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.dataset.i18n;
+                if(t[key]) el.textContent = t[key];
+            });
+            
+            if(!isStandalone) {
+                els.saveBtn.textContent = t.btn_browser;
+                els.saveBtn.disabled = true;
+                els.warningMsg.style.display = 'block';
+            } else {
+                els.saveBtn.textContent = t.btn_save;
+                els.saveBtn.disabled = false;
+                els.warningMsg.style.display = 'none';
+            }
+        }
+
+        function applyMode(mode) {
+            if (mode === 'browser') {
+                els.stepInstall.style.display = 'block';
+                els.stepIcon.style.display = 'block';
+                els.stepContent.style.opacity = '0.4';
+                els.stepContent.style.pointerEvents = 'none';
+                els.stepContent.style.filter = 'blur(2px)';
+            } else {
+                els.stepInstall.style.display = 'none';
+                els.stepIcon.style.display = 'none'; 
+                els.stepContent.style.opacity = '1';
+                els.stepContent.style.pointerEvents = 'auto';
+                els.stepContent.style.filter = 'none';
+            }
+        }
+
+        async function handleIconUpload(e) {
+            const file = e.target.files[0];
+            if(!file) return;
+            const base64 = await toBase64(file);
+            updateIcon(base64, true);
+        }
+
+        function updateIcon(src, save) {
+            els.iconPreview.innerHTML = `<img src="${src}" style="width:100%;height:100%;object-fit:cover;">`;
+            els.appleIcon.href = src;
+            setupPWA(src); // Update manifest
+            if(save) localStorage.setItem('my_pwa_icon', src);
+        }
+
+        async function handleHtmlUpload(e) {
+            const file = e.target.files[0];
+            if(file) els.htmlPaste.value = await toText(file);
+        }
+
+        function handleSave() {
+            const html = els.htmlPaste.value;
+            if(!html.trim()) return;
+            localStorage.setItem('my_pwa_html', html);
+            if(isStandalone) location.reload();
+        }
+
+        function runApp(html) {
+            els.setup.style.display = 'none';
+            els.appFrame.style.display = 'block';
+            const blob = new Blob([html], {type: 'text/html'});
+            els.appFrame.src = URL.createObjectURL(blob);
+
+            // Hidden Triple-tap Reset (Top Left Corner)
+            let taps = 0;
+            const resetZone = document.createElement('div');
+            resetZone.style.cssText = 'position:fixed;top:0;left:0;width:50px;height:50px;z-index:99999;';
+            document.body.appendChild(resetZone);
+            
+            resetZone.addEventListener('click', () => {
+                taps++;
+                if(taps === 3) {
+                    if(confirm(currentLang==='zh' ? '重置 App?' : 'Reset App?')) {
+                        localStorage.removeItem('my_pwa_html');
+                        location.reload();
+                    }
+                    taps = 0;
+                }
+                setTimeout(() => taps = 0, 800);
+            });
+        }
+
+        const toBase64 = file => new Promise(r => {
+            const reader = new FileReader();
+            reader.onload = e => r(e.target.result);
+            reader.readAsDataURL(file);
+        });
+
+        const toText = file => new Promise(r => {
+            const reader = new FileReader();
+            reader.onload = e => r(e.target.result);
+            reader.readAsText(file);
+        });
+
+        init();
+    </script>
+</body>
+</html>
