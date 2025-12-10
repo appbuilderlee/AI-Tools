@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Gemini PWA Extractor</title>
+    <!-- Tailwind CSS (Used for layout utilities only) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- JSZip -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #000000;
+            --glass-base: rgba(30, 30, 30, 0.4);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --text-primary: #ffffff;
+            --text-secondary: rgba(235, 235, 245, 0.6);
+            --accent-blue: #0A84FF;
+            --accent-green: #30D158;
+            --radius-l: 24px;
+            --radius-m: 16px;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        /* Animated Mesh Gradient Background */
+        .mesh-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: 
+                radial-gradient(at 0% 0%, rgba(50, 20, 120, 0.5) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(20, 80, 150, 0.4) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(80, 20, 60, 0.4) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(20, 20, 20, 0.8) 0px, transparent 50%);
+            z-index: -1;
+            filter: blur(80px);
+            opacity: 0.8;
+            animation: breathe 10s ease-in-out infinite alternate;
+        }
+        @keyframes breathe {
+            0% { transform: scale(1); opacity: 0.7; }
+            100% { transform: scale(1.1); opacity: 0.5; }
+        }
+
+        /* Glassmorphism Classes */
+        .glass-card {
+            background: var(--glass-base);
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-l);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        .glass-input {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--glass-border);
+            color: #fff;
+            border-radius: var(--radius-m);
+            transition: all 0.3s ease;
+        }
+        .glass-input:focus {
+            background: rgba(0, 0, 0, 0.5);
+            border-color: var(--accent-blue);
+            outline: none;
+        }
+
+        .btn-ios {
+            background: var(--accent-blue);
+            color: white;
+            border-radius: var(--radius-m);
+            font-weight: 600;
+            transition: transform 0.2s, opacity 0.2s;
+            border: none;
+            box-shadow: 0 4px 12px rgba(10, 132, 255, 0.3);
+        }
+        .btn-ios:active { transform: scale(0.96); opacity: 0.9; }
+        
+        .btn-copy {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            color: #fff;
+        }
+        .btn-copy:active { background: rgba(255,255,255,0.2); }
+
+        /* Badge */
+        .step-badge {
+            background: rgba(255,255,255,0.15);
+            color: #fff;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            backdrop-filter: blur(10px);
+        }
+
+        /* Code Block */
+        .code-block {
+            background: rgba(0,0,0,0.5);
+            border: 1px solid var(--glass-border);
+            color: #A6E22E;
+            border-radius: var(--radius-m);
+        }
+
+        /* Language Toggle */
+        .lang-toggle {
+            position: absolute;
+            top: 24px;
+            right: 20px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid var(--glass-border);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(20px);
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-10">
+
+    <div class="mesh-bg"></div>
+
+    <div class="max-w-3xl mx-auto p-4 md:p-8 relative">
+        
+        <!-- Language Toggle -->
+        <button id="langBtn" class="lang-toggle" onclick="toggleLang()">EN / 中</button>
+
+        <!-- Header -->
+        <header class="mb-10 text-center mt-8">
+            <h1 class="text-3xl md:text-5xl font-bold mb-3 tracking-tight text-white drop-shadow-lg" data-i18n="title">Gemini PWA Extractor</h1>
+            <p class="text-slate-300 text-sm md:text-lg opacity-80" data-i18n="subtitle">One-click split code, fast deployment</p>
+        </header>
+
+        <!-- Step 1: Prompt Area -->
+        <section class="glass-card p-6 md:p-8 mb-8">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                <h2 class="text-xl font-bold flex items-center text-white">
+                    <span class="step-badge mr-3">Step 1</span>
+                    <span data-i18n="step1_title">Copy Prompt</span>
+                </h2>
+                <button onclick="copyPrompt()" id="copyBtn" class="w-full md:w-auto btn-ios btn-copy px-5 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                    </svg>
+                    <span data-i18n="btn_copy">Copy Prompt</span>
+                </button>
+            </div>
+            <p class="text-sm text-slate-300 mb-4 leading-relaxed opacity-80" data-i18n="step1_desc">
+                Send this prompt to Gemini to generate HTML with embedded files:
+            </p>
+            <div class="relative group">
+                <pre id="promptText" class="code-block p-4 text-xs overflow-x-auto whitespace-pre-wrap font-mono leading-relaxed h-40 resize-y custom-scrollbar">我需要你幫我把這個網頁升級為 PWA（Progressive Web App）。
+需求列表：
+主要功能： 保持原有的網頁設計和功能不變，變為可直接部署的靜態網頁。
+PWA 註冊邏輯： 在 &lt;head&gt; 或 &lt;body&gt; 底部加入常規的 Service Worker 註冊代碼，以及 &lt;link rel="manifest" href="manifest.json"&gt; 標籤。
+特殊文件嵌入方式（關鍵）：
+請不要將 manifest.json 和 sw.js 分別輸出，而是將它們的內容作為數據塊直接嵌入在 HTML 的 &lt;/body&gt; 標籤之前。
+請嚴格使用以下 &lt;script&gt; 標籤格式包裹它們，以確保頁面不報錯且不顯示：
+
+&lt;!-- 嵌入 Manifest 文件 --&gt;
+&lt;script type="text/file" data-filename="manifest.json"&gt;
+{
+  "name": "App Name",
+  "short_name": "App",
+  "start_url": "./index.html",
+  ...
+}
+&lt;/script&gt;
+&lt;!-- 嵌入 Service Worker 文件 --&gt;
+&lt;script type="text/file" data-filename="sw.js"&gt;
+const CACHE_NAME = 'v1';
+// ... sw code here ...
+&lt;/script&gt;
+
+請注意： 
+1. 確保 &lt;script&gt; 標籤的 type 屬性必須是 text/file，並使用 data-filename 屬性標記文件名。
+2. HTML文件名為index.html，所以manifest.json 中的 "start_url" 必須設置為 "./index.html"，sw.js中也要用到index.html。</pre>
+            </div>
+        </section>
+
+        <!-- Step 2: Input Area -->
+        <section class="glass-card p-6 md:p-8 mb-8">
+            <h2 class="text-xl font-bold mb-6 flex items-center text-white">
+                <span class="step-badge mr-3">Step 2</span>
+                <span data-i18n="step2_title">Paste Source & Download</span>
+            </h2>
+            <textarea id="htmlInput" class="glass-input w-full h-48 p-4 font-mono text-xs md:text-sm resize-y mb-6 placeholder-gray-500" placeholder="Paste the complete HTML code generated by Gemini here..."></textarea>
+            
+            <div class="flex flex-col items-center">
+                <button onclick="processAndDownload()" class="w-full md:w-auto btn-ios py-4 px-12 text-lg shadow-lg flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    <span data-i18n="btn_download">Extract & Download ZIP</span>
+                </button>
+                <p id="statusMsg" class="mt-4 text-sm font-medium h-5 text-center text-slate-400"></p>
+            </div>
+        </section>
+
+        <!-- Step 3: Deploy Guide -->
+        <section class="glass-card p-6 md:p-8 mb-8" style="background: rgba(40, 40, 60, 0.4);">
+            <h2 class="text-xl font-bold mb-6 flex items-center text-white">
+                <span class="step-badge mr-3" style="background: var(--accent-blue)">Step 3</span>
+                <span data-i18n="step3_title">Deploy</span>
+            </h2>
+            
+            <div class="space-y-4">
+                <div class="glass-card p-5 border-0 bg-white/5">
+                    <h3 class="font-bold text-white text-sm md:text-base mb-3" data-i18n="deploy_steps_title">Quick Deploy:</h3>
+                    <ol class="list-decimal list-inside text-sm text-slate-300 space-y-2 mb-5">
+                        <li data-i18n="deploy_step1">Unzip <code class="bg-white/10 px-1 py-0.5 rounded text-blue-300">project_xxx.zip</code></li>
+                        <li data-i18n="deploy_step2">Click button below to open Netlify Drop</li>
+                        <li data-i18n="deploy_step3">Drag the unzipped folder into the drop zone</li>
+                    </ol>
+                    <a href="https://app.netlify.com/drop" target="_blank" class="block w-full text-center bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl text-sm transition-colors shadow-lg" data-i18n="btn_netlify">
+                        Go to Netlify Drop →
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="text-center space-y-2 border-t border-white/10 pt-8 mt-8">
+            <div class="flex flex-col md:flex-row items-center justify-center gap-2 md:gap-6 text-sm">
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const I18N = {
+            zh: {
+                title: "Gemini PWA 提取工具",
+                subtitle: "一鍵拆分代碼，快速部署上線",
+                step1_title: "複製指令 (Prompt)",
+                btn_copy: "複製指令",
+                step1_desc: "把這段話發給 Gemini，讓它生成包含嵌入文件的 HTML 代碼：",
+                step2_title: "貼上源碼並下載",
+                btn_download: "提取並下載 ZIP",
+                step3_title: "部署上線",
+                deploy_steps_title: "部署步驟簡述：",
+                deploy_step1: "解壓下載好的 project_xxx.zip",
+                deploy_step2: "點擊下方按鈕打開 Netlify Drop",
+                deploy_step3: "將解壓出來的文件夾拖進去即可",
+                btn_netlify: "前往 Netlify Drop 上傳部署 →",
+                placeholder: "在此處貼上 Gemini 生成的完整 HTML 代碼...",
+                success: "成功！已下載",
+                error_empty: "請先貼上 HTML 代碼",
+                error_parse: "處理錯誤",
+                cancel: "操作已取消",
+                prompt: `我需要你幫我把這個網頁升級為 PWA（Progressive Web App）。
+需求列表：
+主要功能： 保持原有的網頁設計和功能不變，變為可直接部署的靜態網頁。
+PWA 註冊邏輯： 在 <head> 或 <body> 底部加入常規的 Service Worker 註冊代碼，以及 <link rel="manifest" href="manifest.json"> 標籤。
+特殊文件嵌入方式（關鍵）：
+請不要將 manifest.json 和 sw.js 分別輸出，而是將它們的內容作為數據塊直接嵌入在 HTML 的 </body> 標籤之前。
+請嚴格使用以下 <script> 標籤格式包裹它們，以確保頁面不報錯且不顯示：
+
+<!-- 嵌入 Manifest 文件 -->
+<script type="text/file" data-filename="manifest.json">
+{
+  "name": "App Name",
+  "short_name": "App",
+  "start_url": "./index.html",
+  ...
+}
+<\/script>
+<!-- 嵌入 Service Worker 文件 -->
+<script type="text/file" data-filename="sw.js">
+const CACHE_NAME = 'v1';
+// ... sw code here ...
+<\/script>
+
+請注意： 
+1. 確保 <script> 標籤的 type 屬性必須是 text/file，並使用 data-filename 屬性標記文件名。
+2. HTML文件名為index.html，所以manifest.json 中的 "start_url" 必須設置為 "./index.html"，sw.js中也要用到index.html。`
+            },
+            en: {
+                title: "Gemini PWA Extractor",
+                subtitle: "One-click code split, fast deployment",
+                step1_title: "Copy Prompt",
+                btn_copy: "Copy Prompt",
+                step1_desc: "Send this prompt to Gemini to generate HTML with embedded files:",
+                step2_title: "Paste Source & Download",
+                btn_download: "Extract & Download ZIP",
+                step3_title: "Deploy",
+                deploy_steps_title: "Quick Deploy:",
+                deploy_step1: "Unzip the downloaded project_xxx.zip",
+                deploy_step2: "Click button below to open Netlify Drop",
+                deploy_step3: "Drag the folder into the drop zone",
+                btn_netlify: "Go to Netlify Drop →",
+                placeholder: "Paste the complete HTML code generated by Gemini here...",
+                success: "Success! Downloaded",
+                error_empty: "Please paste HTML code first",
+                error_parse: "Processing Error",
+                cancel: "Operation Cancelled",
+                prompt: `I need you to upgrade this webpage to a PWA (Progressive Web App).
+Requirements:
+Main Function: Keep the original design and functionality, making it a static page ready for deployment.
+PWA Logic: Add Service Worker registration and <link rel="manifest"> at the bottom of <head> or <body>.
+Embedding Method (Critical):
+Do NOT output manifest.json and sw.js separately. Embed them directly before the closing </body> tag.
+Use the following <script> tag format strictly:
+
+<!-- Embed Manifest -->
+<script type="text/file" data-filename="manifest.json">
+{
+  "name": "App Name",
+  "start_url": "./index.html",
+  ...
+}
+<\/script>
+<!-- Embed Service Worker -->
+<script type="text/file" data-filename="sw.js">
+const CACHE_NAME = 'v1';
+// ... sw code here ...
+<\/script>
+
+Note:
+1. Ensure <script> type is "text/file" and use data-filename attribute.
+2. The HTML file is index.html, so manifest start_url must be "./index.html".`
+            }
+        };
+
+        let currentLang = 'zh';
+
+        function toggleLang() {
+            currentLang = currentLang === 'zh' ? 'en' : 'zh';
+            updateUI();
+        }
+
+        function updateUI() {
+            const t = I18N[currentLang];
+            
+            // Text Content
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.dataset.i18n;
+                if(t[key]) el.innerHTML = t[key]; // innerHTML to support code tags
+            });
+
+            // Input Placeholder
+            document.getElementById('htmlInput').placeholder = t.placeholder;
+
+            // Update Prompt Text Content
+            document.getElementById('promptText').innerText = t.prompt;
+        }
+
+        // Copy Prompt
+        function copyPrompt() {
+            const promptText = document.getElementById('promptText').innerText;
+            navigator.clipboard.writeText(promptText).then(() => {
+                const btn = document.getElementById('copyBtn');
+                const originalContent = btn.innerHTML;
+                
+                btn.style.background = 'var(--accent-green)';
+                btn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    OK!
+                `;
+
+                setTimeout(() => {
+                    btn.style.background = ''; // Revert to class style
+                    btn.innerHTML = originalContent;
+                }, 2000);
+            }).catch(err => {
+                console.error(err);
+                alert('Copy failed');
+            });
+        }
+
+        function getProjectName() {
+            const now = new Date();
+            const timestamp = now.getFullYear() +
+                String(now.getMonth() + 1).padStart(2, '0') +
+                String(now.getDate()).padStart(2, '0') + '_' +
+                String(now.getHours()).padStart(2, '0') +
+                String(now.getMinutes()).padStart(2, '0') +
+                String(now.getSeconds()).padStart(2, '0');
+            return `project_${timestamp}`;
+        }
+
+        async function processAndDownload() {
+            const input = document.getElementById('htmlInput').value;
+            const statusMsg = document.getElementById('statusMsg');
+            const t = I18N[currentLang];
+
+            if (!input.trim()) {
+                statusMsg.textContent = t.error_empty;
+                statusMsg.style.color = '#FF453A';
+                return;
+            }
+
+            statusMsg.textContent = 'Processing...';
+            statusMsg.style.color = '#0A84FF';
+
+            try {
+                const zip = new JSZip();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(input, 'text/html');
+                
+                const folderName = getProjectName();
+                const folder = zip.folder(folderName);
+
+                const embeddedScripts = doc.querySelectorAll('script[type="text/file"]');
+                let foundFiles = 0;
+
+                embeddedScripts.forEach(script => {
+                    const filename = script.getAttribute('data-filename');
+                    let content = script.textContent.trim();
+
+                    if (filename && content) {
+                        if (filename === 'manifest.json') {
+                             try {
+                                const json = JSON.parse(content);
+                                json.start_url = "./index.html";
+                                content = JSON.stringify(json, null, 2);
+                             } catch (e) {
+                                 console.warn("Manifest parsing failed");
+                             }
+                        }
+                        folder.file(filename, content);
+                        foundFiles++;
+                        script.remove();
+                    }
+                });
+
+                if (foundFiles === 0) {
+                    if (!confirm("No embedded PWA files found (manifest.json/sw.js).\nDownload HTML only?")) {
+                        statusMsg.textContent = t.cancel;
+                        statusMsg.style.color = '#888';
+                        return;
+                    }
+                }
+
+                const cleanHtml = `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
+                folder.file("index.html", cleanHtml);
+
+                const content = await zip.generateAsync({type: "blob"});
+                
+                const url = window.URL.createObjectURL(content);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${folderName}.zip`;
+                document.body.appendChild(a);
+                a.click();
+                
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                statusMsg.textContent = `${t.success} ${folderName}.zip`;
+                statusMsg.style.color = '#30D158';
+
+            } catch (error) {
+                console.error(error);
+                statusMsg.textContent = t.error_parse;
+                statusMsg.style.color = '#FF453A';
+            }
+        }
+
+        // Initialize
+        updateUI();
+    </script>
+
+</body>
+</html>
