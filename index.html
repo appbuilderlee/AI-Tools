@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>AI Tools Suite</title>
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+
+    <!-- PWA Icons -->
+    <link rel="icon" href="icon/aitools.png" sizes="512x512">
+    <link rel="apple-touch-icon" href="icon/aitools.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="theme-color" content="#000000">
+    <style>
+        :root {
+            --bg-color: #000000;
+            --glass-base: rgba(30, 30, 30, 0.4);
+            --glass-border: rgba(255, 255, 255, 0.12);
+            --text-primary: #ffffff;
+            --text-secondary: rgba(235, 235, 245, 0.6);
+            --radius-l: 28px;
+            --radius-m: 20px;
+            --radius-s: 12px;
+            --accent-blue: #0A84FF;
+            --accent-purple: #BF5AF2;
+            --accent-green: #30D158;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body,
+        html {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background: var(--bg-color);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+            overflow-x: hidden;
+            /* 只鎖死橫向，直向可以滾動 */
+            overflow-y: auto;
+            /* 允許直向滾動 */
+        }
+
+        /* Ambient Mesh Gradient Background */
+        .mesh-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background:
+                radial-gradient(at 0% 0%, rgba(50, 20, 120, 0.5) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(20, 80, 150, 0.4) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(80, 20, 60, 0.4) 0px, transparent 50%),
+                radial-gradient(at 0% 100%, rgba(20, 20, 20, 0.8) 0px, transparent 50%);
+            z-index: -1;
+            filter: blur(80px);
+            opacity: 0.8;
+            animation: breathe 15s ease-in-out infinite alternate;
+        }
+
+        @keyframes breathe {
+            0% {
+                transform: scale(1);
+                opacity: 0.8;
+            }
+
+            100% {
+                transform: scale(1.1);
+                opacity: 0.6;
+            }
+        }
+
+        .container {
+            max-width: 480px;
+            margin: 0 auto;
+            padding: max(80px, env(safe-area-inset-top)) 24px 40px;
+            min-height: 100vh;
+            /* 用視窗高度做最小高度，超出就可以滾 */
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 42px;
+            font-weight: 800;
+            margin: 0 0 10px 0;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #fff 0%, #a5a5a5 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            font-size: 17px;
+            color: var(--text-secondary);
+            margin: 0;
+            font-weight: 500;
+        }
+
+        .grid {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .card {
+            display: flex;
+            align-items: center;
+            text-decoration: none;
+            background: var(--glass-base);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-l);
+            padding: 24px;
+            backdrop-filter: blur(40px);
+            -webkit-backdrop-filter: blur(40px);
+            transition: transform 0.2s, background 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card:active {
+            transform: scale(0.96);
+            background: rgba(40, 40, 40, 0.5);
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 100%;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, transparent 100%);
+            pointer-events: none;
+        }
+
+        .icon-box {
+            width: 60px;
+            height: 60px;
+            border-radius: var(--radius-m);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 20px;
+            flex-shrink: 0;
+            font-size: 28px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card-content {
+            flex: 1;
+        }
+
+        .card-title {
+            display: block;
+            color: var(--text-primary);
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .card-desc {
+            display: block;
+            color: var(--text-secondary);
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .arrow {
+            color: var(--text-secondary);
+            opacity: 0.5;
+        }
+
+        /* Specific Colors */
+        .web-container-icon {
+            background: linear-gradient(135deg, var(--accent-blue), #00C6FF);
+            color: white;
+        }
+
+        .pwa-extractor-icon {
+            background: linear-gradient(135deg, var(--accent-green), #00F260);
+            color: white;
+        }
+
+        footer {
+            margin-top: auto;
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 12px;
+            padding-bottom: 20px;
+            opacity: 0.6;
+        }
+    </style>
+    <link rel="stylesheet" href="/index.css">
+</head>
+
+<body>
+
+    <div class="mesh-bg"></div>
+
+    <div class="container">
+        <header>
+            <h1>AI Tools</h1>
+            <p class="subtitle">Utility Suite for AI Deployment</p>
+        </header>
+
+        <div class="grid">
+            <!-- Link to Web Container -->
+            <a href="Web-Container/index1.html" class="card">
+                <div class="icon-box web-container-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                        <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                    </svg>
+                </div>
+                <div class="card-content">
+                    <span class="card-title">Web Container</span>
+                    <span class="card-desc">Run any HTML code as a standalone mobile app.</span>
+                </div>
+                <div class="arrow">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </div>
+            </a>
+
+            <!-- Link to PWA Extractor -->
+            <a href="Gemini-PWA-Extractor/index2.html" class="card">
+                <div class="icon-box pwa-extractor-icon">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </div>
+                <div class="card-content">
+                    <span class="card-title">PWA Extractor</span>
+                    <span class="card-desc">Convert Gemini output into a deployable ZIP.</span>
+                </div>
+                <div class="arrow">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </div>
+            </a>
+
+            <!-- Link to PWA Icon Generator -->
+            <a href="https://appbuilderlee.github.io/PWA-Icon-Generator/" class="card" target="_blank">
+                <div class="icon-box web-container-icon">
+                    <img src="icon/pwa-icon-generator.png" alt="PWA Icon Generator" width="32" height="32">
+                    <!-- 你可以換成自己的 PNG icon，例如 icon/pwa.png -->
+                </div>
+
+                <div class="card-content">
+                    <span class="card-title">PWA Icon Generator</span>
+                    <span class="card-desc">Generate icons for your PWA automatically.</span>
+                </div>
+
+                <div class="arrow">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </div>
+            </a>
+
+            <!-- Link to Bento PDF -->
+            <a href="https://bentopdf-puce.vercel.app/" class="card" target="_blank">
+                <div class="icon-box web-container-icon">
+                    <img src="icon/bentopdf.png" alt="Bento PDF" width="32" height="32" />
+                </div>
+
+                <div class="card-content">
+                    <span class="card-title">Bento PDF</span>
+                    <span class="card-desc">Convert & process PDF files online.</span>
+                </div>
+
+                <div class="arrow">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </div>
+            </a>
+        </div>
+
+        <footer>
+            iOS 26 Concept Design
+        </footer>
+    </div>
+
+    <!-- Register Service Worker -->
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.register("sw.js");
+        }
+    </script>
+
+</body>
+
+</html>
